@@ -37,3 +37,87 @@ function highfivefriday_boostrap_preprocess_node(&$variables, $hook) {
   }
 
 }
+
+/**
+ * Implements hook_page_attachments_alter().
+ *
+ * Adds JSON-LD structured data (site identity on the homepage, BlogPosting on
+ * posts) and drops the Drupal generator tag.
+ */
+function highfivefriday_boostrap_page_attachments_alter(array &$attachments) {
+  foreach ($attachments['#attached']['html_head'] ?? [] as $key => $item) {
+    if (($item[1] ?? NULL) === 'system_meta_generator') {
+      unset($attachments['#attached']['html_head'][$key]);
+    }
+  }
+
+  $site = 'https://highfivefriday.com';
+  $organization = [
+    '@type' => 'Organization',
+    '@id' => $site . '/#organization',
+    'name' => 'High Five Friday',
+    'url' => $site . '/',
+    'logo' => $site . '/themes/custom/highfivefriday_boostrap/images/HighFiveFriday-Logo.png',
+    'sameAs' => [
+      'https://www.instagram.com/itshighfivefriday/',
+      'https://x.com/HighFiveFriday',
+      'https://merchandise.highfivefriday.com/',
+    ],
+  ];
+
+  $data = NULL;
+  if (\Drupal::service('path.matcher')->isFrontPage()) {
+    $data = [
+      '@context' => 'https://schema.org',
+      '@graph' => [
+        [
+          '@type' => 'WebSite',
+          '@id' => $site . '/#website',
+          'name' => 'High Five Friday',
+          'url' => $site . '/',
+          'description' => 'Music, live shows, records and fun around NYC, picked by a local.',
+          'publisher' => ['@id' => $site . '/#organization'],
+        ],
+        $organization,
+      ],
+    ];
+  }
+  else {
+    $node = \Drupal::routeMatch()->getParameter('node');
+    if ($node instanceof \Drupal\node\NodeInterface && $node->bundle() === 'post' && \Drupal::routeMatch()->getRouteName() === 'entity.node.canonical') {
+      $url = $node->toUrl('canonical', ['absolute' => TRUE])->toString();
+      $data = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BlogPosting',
+        'headline' => $node->label(),
+        'url' => $url,
+        'mainEntityOfPage' => $url,
+        'datePublished' => date('c', $node->getCreatedTime()),
+        'dateModified' => date('c', $node->getChangedTime()),
+        'author' => ['@id' => $site . '/#organization', 'name' => 'High Five Friday'],
+        'publisher' => $organization,
+        'keywords' => implode(', ', array_map(fn($term) => ltrim($term->label(), '#'), $node->get('field_tags')->referencedEntities())),
+      ];
+      $image = $node->get('field_feature_image')->entity;
+      if ($image) {
+        $data['image'] = \Drupal::service('file_url_generator')->generateAbsoluteString($image->getFileUri());
+      }
+      if (!$node->get('body')->isEmpty()) {
+        $data['description'] = text_summary(strip_tags($node->get('body')->value), NULL, 300);
+      }
+      $attachments['#cache']['tags'][] = 'node:' . $node->id();
+    }
+  }
+
+  if ($data) {
+    $attachments['#attached']['html_head'][] = [
+      [
+        '#type' => 'html_tag',
+        '#tag' => 'script',
+        '#attributes' => ['type' => 'application/ld+json'],
+        '#value' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+      ],
+      'highfivefriday_jsonld',
+    ];
+  }
+}

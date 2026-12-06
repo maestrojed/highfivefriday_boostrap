@@ -16,6 +16,16 @@ header {
   padding: 30px 0;
   margin-bottom:1em;
 
+  // The artwork is 2700x627 (~4.3:1). The header is only as tall as the
+  // branding row, so on a wide desktop `cover` scaled the image to the
+  // viewport width and cropped off most of its height - all you saw was the
+  // bottom slab of orange. Growing the header with the viewport keeps the crop
+  // at a constant ~70% of the artwork (fingers and palm stay visible) at every
+  // desktop width. Below ~1100px the branding row is already taller than 16vw,
+  // so this is inert and mobile is untouched. The 340px ceiling stops the
+  // banner running away on ultrawide displays.
+  min-height: clamp(11rem, 16vw, 340px);
+
   .btn-primary {
     background-color: #fff;
   }
@@ -64,38 +74,130 @@ main .navbar-nav {
     }
   }
 }
-.view-frontpage {
-  .node--view-mode-teaser{
-    padding-bottom:20px;
+// ---------------------------------------------------------------------------
+// Post cards
+//
+// Featured images on this site range from 9:16 phone photos through square
+// album art to 3:1 release banners. Every one of those loses its subject to a
+// fixed-ratio crop, so cards keep the image's natural aspect ratio and the
+// listing packs them into masonry columns. Only absurdly tall images are
+// clamped ($hff-card-media-max), and only as a safety valve.
+// ---------------------------------------------------------------------------
+
+$hff-card-gap: 1.75rem;
+$hff-card-radius: 14px;
+$hff-card-media-max: 620px;
+
+.view-frontpage,
+.view-taxonomy-term,
+.view-archive {
+  .view-content {
+    columns: 1;
+    column-gap: $hff-card-gap;
+
+    @media (min-width: 576px) {
+      columns: 2;
+    }
+
+    @media (min-width: 992px) {
+      columns: 3;
+    }
+  }
+
+  .views-row {
+    display: flow-root;
+    margin: 0 0 $hff-card-gap;
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 
-.node--view-mode-teaser {
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+.hff-card {
+  position: relative;
   overflow: hidden;
   background: #fff;
+  border: 1px solid rgba(0, 0, 0, .08);
+  border-radius: $hff-card-radius;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 
-  .node__content img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    display: block;
+  &:hover {
+    transform: translateY(-3px);
+    border-color: rgba($primary, .38);
+    box-shadow: 0 12px 28px rgba(17, 17, 17, .13);
   }
 
-  h2 {
-    font-size: 1rem;
-    padding: 10px 12px 12px;
+  &:focus-within {
+    outline: 2px solid $primary;
+    outline-offset: 3px;
+  }
+
+  &__media {
+    display: block;
+    line-height: 0;
+    background: #f1f1f3;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      // Safety valve: only images taller than this get cropped at all.
+      max-height: $hff-card-media-max;
+      object-fit: cover;
+      object-position: center;
+    }
+  }
+
+  // Posts with no featured image still get a branded tile.
+  &__media--empty {
+    aspect-ratio: 16 / 9;
+    background:
+      repeating-linear-gradient(115deg, rgba(255, 255, 255, .16) 0 14px, transparent 14px 54px),
+      linear-gradient(140deg, #f9791f 0%, $primary 55%, #d24d00 100%);
+  }
+
+  &__body {
+    padding: .95rem 1.1rem 1.15rem;
+  }
+
+  &__title {
     margin: 0;
+    color: #17171a;
+    font-family: Poppins, $font-family-base, sans-serif;
+    font-size: 1.02rem;
+    font-weight: 600;
+    line-height: 1.32;
+    letter-spacing: -.01em;
 
     a {
-      color: #222;
+      color: inherit;
       text-decoration: none;
 
-      &:hover {
-        color: $primary;
-        text-decoration: underline;
+      // Stretched link: the whole card is the hit area.
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
       }
+    }
+  }
+
+  &:hover &__title {
+    color: $primary;
+  }
+
+  &__rest:empty {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hff-card {
+    transition: none;
+
+    &:hover {
+      transform: none;
     }
   }
 }
@@ -157,10 +259,5 @@ ul.slides {
 .path-taxonomy {
   h1{
     text-transform:capitalize;
-  }
-  .view-taxonomy-term {
-    .views-row {
-      margin:20px 0;
-    }
   }
 }
