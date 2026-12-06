@@ -230,6 +230,20 @@ ul.slides {
   font-size:1.3em;
   .field--name-body{
     margin-top:20px;
+    // Inline images are full-size uploads; keep them inside the column and
+    // stop tall portrait shots from running a screen and a half.
+    img {
+      width:auto;
+      max-width:100%;
+      max-height:80vh;
+      height:auto;
+    }
+    // YouTube embeds come in at a fixed 560x315.
+    iframe {
+      max-width:100%;
+      height:auto;
+      aspect-ratio:16 / 9;
+    }
   }
 }
 .field--name-field-tags {
